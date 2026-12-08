@@ -59,7 +59,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-CI runs the tests on Python 3.9, 3.12 and 3.13 and scans for secrets with gitleaks. The `docs/` folder deploys to GitHub Pages.
+CI runs the tests on Python 3.10, 3.12 and 3.13 and scans for secrets with gitleaks. The `docs/` folder deploys to GitHub Pages.
 
 ## License
 
