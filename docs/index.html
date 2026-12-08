@@ -1,29 +1,108 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SLO Budget Calculator</title>
+<title>SLO Budget Playground</title>
 <style>
-:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--bd:#ddd;--ac:#0b6bcb}
-@media(prefers-color-scheme:dark){:root{--bg:#111;--fg:#eee;--mut:#999;--bd:#333;--ac:#6cb2ff}}
-body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:640px;margin:0 auto;padding:16px}
-label{display:block;margin:12px 0 4px;color:var(--mut)}input{font:inherit;padding:6px;width:8em;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg)}
-table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border-bottom:1px solid var(--bd);padding:6px;text-align:left}
-.big{font-size:1.6em;color:var(--ac);margin:12px 0}a{color:var(--ac)}
+:root{--bg:#fff;--card:#f6f7f9;--fg:#1a1a1a;--mut:#666;--bd:#ddd;--ac:#0b6bcb;--ok:#1a9b4b;--warn:#d98a00;--bad:#d62f2f}
+@media(prefers-color-scheme:dark){:root{--bg:#111;--card:#1b1c1f;--fg:#eee;--mut:#9a9a9a;--bd:#333;--ac:#6cb2ff;--ok:#4cd47c;--warn:#ffb340;--bad:#ff6b6b}}
+*{box-sizing:border-box}
+body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:720px;margin:0 auto;padding:16px}
+h1{margin:.2em 0}h2{margin-top:1.6em}a{color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:12px 0}
+.row{display:flex;flex-wrap:wrap;gap:12px}.row>div{flex:1 1 150px}
+label{display:block;color:var(--mut);font-size:.9em;margin-bottom:4px}
+input[type=number]{font:inherit;padding:6px;width:100%;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg)}
+input[type=range]{width:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+button{font:inherit;border:1px solid var(--bd);background:var(--bg);color:var(--fg);border-radius:999px;padding:4px 12px;cursor:pointer}
+button:hover{border-color:var(--ac)}button.chaos{border-color:var(--bad);color:var(--bad)}
+.face{font-size:3.2em;line-height:1;text-align:center}
+.say{font-size:1.15em;text-align:center;margin:8px 0}
+.gauge{height:22px;background:var(--bd);border-radius:11px;overflow:hidden}
+.gauge>i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s,background .3s}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.stat b{display:block;font-size:1.3em}.stat span{color:var(--mut);font-size:.85em}
+table{border-collapse:collapse;width:100%;font-size:.92em}td,th{border-bottom:1px solid var(--bd);padding:6px;text-align:left;vertical-align:top}
+.mean{color:var(--mut)}
 </style></head><body>
-<h1>SLO Budget Calculator</h1>
-<p>Same math as the <a href="https://github.com/velumal09/slo-budget">slo-budget CLI</a>. Runs in your browser. Nothing is sent anywhere.</p>
-<label for="slo">SLO target (%)</label><input id="slo" type="number" step="any" value="99.9">
-<label for="win">Window (days)</label><input id="win" type="number" step="any" value="30">
-<div class="big" id="dt"></div>
+<h1>SLO Budget Playground</h1>
+<p>Pick an SLO, then burn the budget and watch what happens. Same math as the <a href="https://github.com/velumal09/slo-budget">slo-budget CLI</a>. It all runs in your browser.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label for="slo">SLO target (%)</label><input id="slo" type="number" step="any" value="99.9">
+      <div class="chips" id="presets"></div></div>
+    <div><label for="win">Window (days)</label><input id="win" type="number" step="any" value="30"></div>
+    <div><label for="total">Total requests</label><input id="total" type="number" min="1" value="1000000"></div>
+  </div>
+  <label for="failed" style="margin-top:14px">Failed requests: <b id="failedv"></b></label>
+  <input id="failed" type="range" min="0" max="5000" value="300">
+  <div class="chips">
+    <button class="chaos" id="boom">Bad deploy (+500 failures)</button>
+    <button id="fix">Rollback (reset to 0)</button>
+  </div>
+  <label for="day" style="margin-top:14px">Days into the window: <b id="dayv"></b></label>
+  <input id="day" type="range" min="1" max="30" value="10">
+</div>
+
+<div class="card">
+  <div class="face" id="face"></div>
+  <div class="say" id="say"></div>
+  <div class="gauge"><i id="bar"></i></div>
+  <div class="stats">
+    <div class="stat"><b id="dt"></b><span>allowed downtime in the window</span></div>
+    <div class="stat"><b id="left"></b><span>error budget left</span></div>
+    <div class="stat"><b id="burn"></b><span>burn rate so far</span></div>
+    <div class="stat"><b id="gone"></b><span>budget gone at this pace</span></div>
+  </div>
+</div>
+
 <h2>Suggested burn-rate alerts</h2>
 <table><thead><tr><th>Long</th><th>Short</th><th>Burn</th><th>Budget used</th><th>Error ratio &gt;</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table>
+<h2>In plain English</h2>
+<ul id="means" class="mean"></ul>
+<p class="mean">Alert pairs come from chapter 5 of the Google SRE Workbook. Burn rate 1x means you spend exactly the whole budget by the end of the window.</p>
+
 <script>
 const ALERTS=[[1,5,14.4,2,"page"],[6,30,6,5,"page"],[72,360,1,10,"ticket"]];
+const $=id=>document.getElementById(id);
+const pct=x=>(+(x*100).toPrecision(4))+"%";
 function dur(s){if(!isFinite(s))return"never";s=Math.round(s);const o=[];for(const[u,n]of[["d",86400],["h",3600],["m",60],["s",1]]){if(s>=n||(u==="s"&&!o.length)){o.push(Math.floor(s/n)+u);s%=n}}return o.join(" ")}
-function calc(){const slo=+document.getElementById("slo").value,win=+document.getElementById("win").value;
-const dt=document.getElementById("dt"),rows=document.getElementById("rows");rows.innerHTML="";
-if(!(slo>0&&slo<100&&win>0)){dt.textContent="Enter an SLO between 0 and 100 and a positive window.";return}
-dt.textContent="Allowed downtime: "+dur(win*86400*(1-slo/100));
-for(const[l,s,r,p,sev]of ALERTS){const br=r*30/win,tr=document.createElement("tr");
-tr.innerHTML=`<td>${l}h</td><td>${s}m</td><td>${br.toFixed(1)}x</td><td>${p}%</td><td>${(br*(1-slo/100)).toFixed(6)}</td><td>${sev}</td>`;rows.appendChild(tr)}}
-document.getElementById("slo").oninput=document.getElementById("win").oninput=calc;calc();
+function moods(c){return c<=0?["😎","No failures yet. The whole error budget is untouched."]:
+ c<50?["🙂","Plenty of room. Safe to ship."]:c<80?["😬","Getting tight. Ship carefully."]:
+ c<=100?["🥵","Nearly out. Slow down risky changes."]:["💀","SLO missed. Freeze risky releases and fix reliability first."]}
+function calc(){
+  const slo=+$("slo").value,win=+$("win").value,total=Math.max(1,+$("total").value||1);
+  $("day").max=Math.max(1,Math.round(win));
+  if(+$("day").value>+$("day").max)$("day").value=$("day").max;
+  const day=+$("day").value,failed=+$("failed").value;
+  $("dayv").textContent=day;$("failedv").textContent=failed.toLocaleString();
+  const ok=slo>0&&slo<100&&win>0;
+  if(!ok){$("say").textContent="Enter an SLO between 0 and 100 and a positive window.";return}
+  const budgetRatio=1-slo/100,allowed=total*budgetRatio,consumed=failed/allowed*100;
+  const [face,mood]=moods(consumed);
+  $("face").textContent=face;
+  $("say").textContent=failed===0?mood:`${failed.toLocaleString()} failed requests against ${Math.round(allowed).toLocaleString()} allowed (${Math.round(consumed)}% of the budget used). ${mood}`;
+  const bar=$("bar");bar.style.width=Math.min(100,Math.max(0,100-consumed))+"%";
+  bar.style.background=consumed>100?"var(--bad)":consumed>=80?"var(--warn)":"var(--ok)";
+  $("dt").textContent=dur(win*86400*budgetRatio);
+  $("left").textContent=Math.max(0,100-consumed).toFixed(0)+"%";
+  const ratio=failed/total,rate=ratio/budgetRatio;
+  $("burn").textContent=rate.toFixed(2)+"x";
+  const perDay=failed/day,leftReq=allowed-failed;
+  $("gone").textContent=failed===0?"never":leftReq<=0?"already gone":dur(leftReq/perDay*86400);
+  const rows=$("rows"),means=$("means");rows.innerHTML="";means.innerHTML="";
+  for(const[l,s,r,p,sev]of ALERTS){
+    const br=r*30/win,thr=br*budgetRatio,tr=document.createElement("tr");
+    tr.innerHTML=`<td>${l}h</td><td>${s}m</td><td>${br.toFixed(1)}x</td><td>${p}%</td><td>${thr.toFixed(6)}</td><td>${sev}</td>`;rows.appendChild(tr);
+    const li=document.createElement("li");
+    li.textContent=`If ${pct(thr)} of requests fail for ${l}h (and still over ${s}m), you burn ${p}% of the budget. That ${sev==="page"?"pages someone":"opens a ticket"}.`;
+    means.appendChild(li);
+  }
+}
+const presets=$("presets");
+for(const v of [99,99.5,99.9,99.95,99.99]){const b=document.createElement("button");b.textContent=v+"%";b.onclick=()=>{$("slo").value=v;calc()};presets.appendChild(b)}
+$("boom").onclick=()=>{$("failed").max=Math.max(+$("failed").max,+$("failed").value+500);$("failed").value=+$("failed").value+500;calc()};
+$("fix").onclick=()=>{$("failed").value=0;calc()};
+for(const id of ["slo","win","total","failed","day"])$(id).oninput=calc;
+calc();
 </script></body></html>

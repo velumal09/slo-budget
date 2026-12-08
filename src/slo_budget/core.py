@@ -127,3 +127,32 @@ def format_duration(seconds: float) -> str:
             n, seconds = divmod(seconds, size)
             parts.append(f"{n}{unit}")
     return " ".join(parts)
+
+
+def _pct(x: float) -> str:
+    """Format a ratio as a percent without trailing noise, e.g. 0.0144 -> 1.44%."""
+    return f"{x * 100:.4g}%"
+
+
+def explain_alert(row: "AlertRow") -> str:
+    """One plain-English line for an alert row."""
+    action = "pages someone" if row.severity == "page" else "opens a ticket"
+    return (f"If {_pct(row.error_ratio_threshold)} of requests fail for {row.long_window} "
+            f"(and still over {row.short_window}), you burn {row.budget_consumed_pct:g}% "
+            f"of the budget. That {action}.")
+
+
+def explain_status(st: "BudgetStatus") -> str:
+    """One plain-English line for a budget status."""
+    if st.consumed_pct <= 0:
+        return "No failures yet. The whole error budget is untouched."
+    if st.consumed_pct < 50:
+        mood = "Plenty of room. Safe to ship."
+    elif st.consumed_pct < 80:
+        mood = "Getting tight. Ship carefully."
+    elif st.consumed_pct <= 100:
+        mood = "Nearly out. Slow down risky changes."
+    else:
+        mood = "SLO missed. Freeze risky releases and fix reliability first."
+    return (f"{st.actual_bad:,} failed requests against {st.allowed_bad:,.0f} allowed "
+            f"({st.consumed_pct:.0f}% of the budget used). {mood}")

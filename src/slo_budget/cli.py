@@ -12,6 +12,8 @@ from .core import (
     budget_status,
     burn_rate,
     burn_rate_table,
+    explain_alert,
+    explain_status,
     format_duration,
     time_to_exhaustion_hours,
 )
@@ -61,12 +63,13 @@ def run(args: argparse.Namespace, out=None) -> int:
     elif args.cmd == "status":
         st = budget_status(args.slo, args.good, args.total)
         if args.json:
-            print(json.dumps(asdict(st), indent=2), file=out)
+            print(json.dumps({**asdict(st), "meaning": explain_status(st)}, indent=2), file=out)
         else:
             print(f"SLI: {st.sli:.4f}% (target {st.slo}%)", file=out)
             print(f"Allowed bad events: {st.allowed_bad:.1f}, actual: {st.actual_bad}", file=out)
             print(f"Budget consumed: {st.consumed_pct:.1f}%, remaining: {st.remaining_pct:.1f}%", file=out)
             print("Status: " + ("OK" if st.met else "SLO MISSED"), file=out)
+            print(f"\n{explain_status(st)}", file=out)
         return 0 if st.met else 2
     elif args.cmd == "burn":
         rate = burn_rate(args.slo, args.error_ratio)
@@ -81,12 +84,15 @@ def run(args: argparse.Namespace, out=None) -> int:
     elif args.cmd == "alerts":
         rows = burn_rate_table(args.slo, args.window_days)
         if args.json:
-            print(json.dumps([asdict(r) for r in rows], indent=2), file=out)
+            print(json.dumps([{**asdict(r), "meaning": explain_alert(r)} for r in rows], indent=2), file=out)
         else:
             print(f"{'long':>5} {'short':>6} {'burn':>7} {'budget%':>8} {'error ratio >':>14}  severity", file=out)
             for r in rows:
                 print(f"{r.long_window:>5} {r.short_window:>6} {r.burn_rate:>6.1f}x "
                       f"{r.budget_consumed_pct:>7.1f}% {r.error_ratio_threshold:>14.6f}  {r.severity}", file=out)
+            print("", file=out)
+            for r in rows:
+                print(f"- {explain_alert(r)}", file=out)
     return 0
 
 

@@ -60,3 +60,18 @@ def test_alert_table_30d():
 def test_alert_table_scales_for_7d_window():
     rows = burn_rate_table(99.9, window_days=7)
     assert rows[0].burn_rate == pytest.approx(14.4 * 30 / 7, abs=0.01)
+
+
+def test_explain_alert_one_liner():
+    from slo_budget import explain_alert
+    line = explain_alert(burn_rate_table(99.9)[0])
+    assert line == ("If 1.44% of requests fail for 1h (and still over 5m), "
+                    "you burn 2% of the budget. That pages someone.")
+    assert "opens a ticket" in explain_alert(burn_rate_table(99.9)[2])
+
+
+def test_explain_status_moods():
+    from slo_budget import explain_status
+    assert "untouched" in explain_status(budget_status(99.9, 1000, 1000))
+    assert "Safe to ship" in explain_status(budget_status(99.9, 999_800, 1_000_000))
+    assert "SLO missed" in explain_status(budget_status(99.9, 998_000, 1_000_000))
