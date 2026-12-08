@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SLO Budget Calculator</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--bd:#ddd;--ac:#0b6bcb}
+@media(prefers-color-scheme:dark){:root{--bg:#111;--fg:#eee;--mut:#999;--bd:#333;--ac:#6cb2ff}}
+body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:640px;margin:0 auto;padding:16px}
+label{display:block;margin:12px 0 4px;color:var(--mut)}input{font:inherit;padding:6px;width:8em;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg)}
+table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border-bottom:1px solid var(--bd);padding:6px;text-align:left}
+.big{font-size:1.6em;color:var(--ac);margin:12px 0}a{color:var(--ac)}
+</style></head><body>
+<h1>SLO Budget Calculator</h1>
+<p>Same math as the <a href="https://github.com/velumal09/slo-budget">slo-budget CLI</a>. Runs in your browser. Nothing is sent anywhere.</p>
+<label for="slo">SLO target (%)</label><input id="slo" type="number" step="any" value="99.9">
+<label for="win">Window (days)</label><input id="win" type="number" step="any" value="30">
+<div class="big" id="dt"></div>
+<h2>Suggested burn-rate alerts</h2>
+<table><thead><tr><th>Long</th><th>Short</th><th>Burn</th><th>Budget used</th><th>Error ratio &gt;</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const ALERTS=[[1,5,14.4,2,"page"],[6,30,6,5,"page"],[72,360,1,10,"ticket"]];
+function dur(s){if(!isFinite(s))return"never";s=Math.round(s);const o=[];for(const[u,n]of[["d",86400],["h",3600],["m",60],["s",1]]){if(s>=n||(u==="s"&&!o.length)){o.push(Math.floor(s/n)+u);s%=n}}return o.join(" ")}
+function calc(){const slo=+document.getElementById("slo").value,win=+document.getElementById("win").value;
+const dt=document.getElementById("dt"),rows=document.getElementById("rows");rows.innerHTML="";
+if(!(slo>0&&slo<100&&win>0)){dt.textContent="Enter an SLO between 0 and 100 and a positive window.";return}
+dt.textContent="Allowed downtime: "+dur(win*86400*(1-slo/100));
+for(const[l,s,r,p,sev]of ALERTS){const br=r*30/win,tr=document.createElement("tr");
+tr.innerHTML=`<td>${l}h</td><td>${s}m</td><td>${br.toFixed(1)}x</td><td>${p}%</td><td>${(br*(1-slo/100)).toFixed(6)}</td><td>${sev}</td>`;rows.appendChild(tr)}}
+document.getElementById("slo").oninput=document.getElementById("win").oninput=calc;calc();
+</script></body></html>
